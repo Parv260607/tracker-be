@@ -8,7 +8,7 @@ const brandRef = {
   productName: z.string().trim().max(80).optional(),
 };
 const meta = {
-  purchaseDate: dateTime,
+  purchaseDate: dateTime.optional(), // omitted => the server stamps the moment it is recorded
   vendor: optionalText(120),
   notes: optionalText(500),
 };

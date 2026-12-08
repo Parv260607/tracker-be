@@ -111,4 +111,21 @@ describe('family', () => {
     const bob = await newUser();
     expect((await bob.post('/api/family/join', { inviteCode: c })).status).toBe(400);
   });
+
+  it('signing up with an invite code joins the family; a wrong code creates no account', async () => {
+    const { alice, code } = await setup();
+    const bad = await request(app).post('/api/auth/register').send({ name: 'Eve', email: 'eve@test.dev', password: 'password123', inviteCode: 'WRONGCODE1' });
+    expect(bad.status).toBe(400);
+    expect((await request(app).post('/api/auth/login').send({ email: 'eve@test.dev', password: 'password123' })).status).toBe(401);
+    const ok = await request(app).post('/api/auth/register').send({ name: 'Dan', email: 'dan@test.dev', password: 'password123', inviteCode: code.toLowerCase() });
+    expect(ok.status).toBe(201);
+    const dan = { Authorization: `Bearer ${ok.body.data.token}` };
+    const fam = (await request(app).get('/api/family').set(dan)).body.data;
+    expect(fam.members).toHaveLength(3);
+    expect(fam.isOwner).toBe(false);
+    expect((await alice.get('/api/family')).body.data.members).toHaveLength(3);
+    const plain = await request(app).post('/api/auth/register').send({ name: 'Zed', email: 'zed@test.dev', password: 'password123', inviteCode: '' });
+    expect(plain.status).toBe(201);
+    expect((await request(app).get('/api/family').set({ Authorization: `Bearer ${plain.body.data.token}` })).body.data).toBeNull();
+  });
 });

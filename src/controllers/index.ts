@@ -22,7 +22,7 @@ const q = <T>(req: Request) => validated<T>(req, 'query');
 const idOf = (req: Request) => req.params.id;
 
 export const authController = {
-  register: asyncHandler(async (req, res) => ok(res, await auth.register(req.body), 201)),
+  register: asyncHandler(async (req, res) => ok(res, await auth.register(req.body, req.ip ?? 'unknown'), 201)),
   login: asyncHandler(async (req, res) => ok(res, await auth.login(req.body))),
   me: asyncHandler(async (req, res) => ok(res, await auth.me(uid(req)))),
 };

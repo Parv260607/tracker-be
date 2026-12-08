@@ -7,6 +7,7 @@ export const registerSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
   password: z.string().min(8, 'At least 8 characters').max(100),
   timezone: timezoneSchema.optional(),
+  inviteCode: z.string().trim().max(20).optional().transform((v) => v || undefined),
 });
 export const loginSchema = z.object({ email: z.string().trim().toLowerCase().email(), password: z.string().min(1) });
 

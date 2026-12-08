@@ -1,6 +1,7 @@
 /**
  * Seeds a demo account with ~90 days of realistic data.
  *   npm run seed            (creates demo@example.com / password123, replaces its data)
+ *   SEED_EMAIL=you@x.com SEED_NAME=You SEED_PASSWORD=secret npm run seed
  * Purchases and logs are inserted directly, then FIFO is run once per brand.
  */
 import bcrypt from 'bcryptjs';
@@ -16,7 +17,9 @@ import { computeTotals } from '../services/purchaseService';
 import { dayjs } from '../utils/time';
 
 const TZ = 'Asia/Kolkata';
-const EMAIL = 'demo@example.com';
+const EMAIL = (process.env.SEED_EMAIL ?? 'demo@example.com').trim().toLowerCase();
+const NAME = process.env.SEED_NAME ?? 'Demo User';
+const PASSWORD = process.env.SEED_PASSWORD ?? 'password123';
 
 let seed = 42;
 const rnd = () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
@@ -28,7 +31,7 @@ export async function seedDemo() {
     await Promise.all([Brand, Purchase, SmokingLog, Goal, InventoryTransaction].map((m) => (m as any).deleteMany({ userId: old._id })));
   });
   const user = await User.create({
-    name: 'Demo User', email: EMAIL, passwordHash: await bcrypt.hash('password123', 10), timezone: TZ,
+    name: NAME, email: EMAIL, passwordHash: await bcrypt.hash(PASSWORD, 10), timezone: TZ,
     settings: { dailyTarget: 8, defaultCigarettesPerBox: 20 },
   });
   const userId = user._id;
@@ -96,7 +99,7 @@ export async function seedDemo() {
   ]);
 
   console.log(`Seeded ${purchases.length} purchases and ${logs.length} smoking entries.`);
-  console.log(`Login with  ${EMAIL} / password123`);
+  console.log(`Login with  ${EMAIL} / ${PASSWORD === 'password123' ? 'password123' : '(SEED_PASSWORD)'}`);
 }
 
 if (require.main === module) {

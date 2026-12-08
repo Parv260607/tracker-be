@@ -56,17 +56,23 @@ export async function createFamily(userId: string, name: string) {
   return getFamily(userId);
 }
 
+/** Finds the family an invite code belongs to (rate-limited per `key`), or throws if it is wrong or the family is full. */
+export async function resolveInvite(code: string, key: string) {
+  checkAttempts(key);
+  const family = await Family.findOne({ inviteCode: code.trim().toUpperCase() });
+  if (!family) {
+    failures.set(key, [...(failures.get(key) ?? []), Date.now()]);
+    throw badRequest('That invite code is not valid.');
+  }
+  if ((await User.countDocuments({ familyId: family._id })) >= MAX_MEMBERS) throw conflict('FAMILY_FULL', `A family can have at most ${MAX_MEMBERS} members.`);
+  return family;
+}
+
 export async function joinFamily(userId: string, code: string) {
   const me = await User.findById(userId);
   if (!me) throw notFound('User');
   if (me.familyId) throw conflict('ALREADY_IN_FAMILY', 'You are already in a family. Leave it first.');
-  checkAttempts(userId);
-  const family = await Family.findOne({ inviteCode: code.trim().toUpperCase() });
-  if (!family) {
-    failures.set(userId, [...(failures.get(userId) ?? []), Date.now()]);
-    throw badRequest('That invite code is not valid.');
-  }
-  if ((await User.countDocuments({ familyId: family._id })) >= MAX_MEMBERS) throw conflict('FAMILY_FULL', `A family can have at most ${MAX_MEMBERS} members.`);
+  const family = await resolveInvite(code, userId);
   me.familyId = family._id;
   await me.save();
   return getFamily(userId);

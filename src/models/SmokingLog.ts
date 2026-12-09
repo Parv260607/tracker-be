@@ -29,6 +29,8 @@ const smokingLogSchema = new Schema(
     notes: { type: String, trim: true, maxlength: 500, default: '' },
     /** Explicit opt-in: this entry may exceed tracked stock. */
     allowUntracked: { type: Boolean, default: false },
+    /** Logged together with a purchase made via Quick Log's "Just bought". */
+    justBought: { type: Boolean, default: false },
     untrackedQuantity: { type: Number, default: 0, min: 0 },
     totalCost: { type: Number, default: 0, min: 0 }, // paise: sum of allocations
     batchAllocations: { type: [allocationSchema], default: [] },

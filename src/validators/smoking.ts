@@ -12,6 +12,7 @@ export const smokingBodySchema = z.object({
   location: optionalText(120),
   notes: optionalText(500),
   allowUntracked: z.boolean().optional(),
+  justBought: z.boolean().optional(),
 });
 
 export const smokingQuerySchema = paginationSchema.extend({

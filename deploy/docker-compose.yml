@@ -28,7 +28,7 @@ services:
     build:
       context: ./frontend
       args:
-        VITE_API_URL: https://api.psventerprises.org/api
+        VITE_API_URL: https://tracker.api.psventerprises.org/api
     restart: unless-stopped
   caddy:
     image: caddy:2

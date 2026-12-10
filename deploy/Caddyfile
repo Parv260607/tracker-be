@@ -1,4 +1,4 @@
-api.psventerprises.org {
+tracker.api.psventerprises.org {
   reverse_proxy api:8080
 }
 tracker.psventerprises.org {

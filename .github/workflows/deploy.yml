@@ -16,7 +16,7 @@ jobs:
       - name: Build and restart
         run: |
           cd "$HOME/app"
-          flock /tmp/deploy.lock sudo docker compose up -d --build api mongo caddy
+          flock /tmp/deploy.lock sudo docker compose up -d --build api caddy
           sudo docker compose restart caddy
           sudo docker image prune -f
       - name: Health check

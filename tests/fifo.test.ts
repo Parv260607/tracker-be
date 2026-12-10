@@ -71,3 +71,24 @@ describe('FIFO allocation (pure)', () => {
     expect(out.shortfalls).toHaveLength(0);
   });
 });
+
+describe('FIFO with a log tied to its own purchase', () => {
+  const big = { id: 'BIG', purchaseDate: d('2025-01-01T00:00Z'), totalCigarettes: 20, totalAmount: 24000 };
+  const one = { id: 'ONE', purchaseDate: d('2025-02-01T00:00:00Z'), totalCigarettes: 1, totalAmount: 1500 };
+
+  it('draws from its own purchase first, leaving the older batch untouched', () => {
+    const out = allocateFifo([big, one], [{ id: 'L', at: d('2025-02-01T00:00:01Z'), quantity: 1, allowUntracked: false, preferBatchId: 'ONE' }]);
+    expect(out.results.get('L')!.allocations).toMatchObject([{ purchaseId: 'ONE', quantity: 1, totalCost: 1500 }]);
+    expect(out.remaining.get('BIG')).toBe(20);
+    expect(out.remaining.get('ONE')).toBe(0);
+  });
+  it('falls back to oldest-first when the preferred batch cannot cover it', () => {
+    const out = allocateFifo([big, one], [{ id: 'L', at: d('2025-02-01T00:00:01Z'), quantity: 3, allowUntracked: false, preferBatchId: 'ONE' }]);
+    expect(out.results.get('L')!.allocations.map((a) => [a.purchaseId, a.quantity])).toEqual([['ONE', 1], ['BIG', 2]]);
+  });
+  it('without a preference it is plain oldest-first', () => {
+    const out = allocateFifo([big, one], [{ id: 'L', at: d('2025-02-01T00:00:01Z'), quantity: 1, allowUntracked: false }]);
+    expect(out.remaining.get('BIG')).toBe(19);
+    expect(out.remaining.get('ONE')).toBe(1);
+  });
+});

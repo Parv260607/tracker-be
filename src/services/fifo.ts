@@ -6,7 +6,8 @@ import { batchSliceCost } from '../utils/money';
  * and logs) just re-runs it for the affected brand.
  *
  * Rules:
- *  - logs are processed chronologically; each draws from the oldest batch first;
+ *  - logs are processed chronologically; each draws from the oldest batch first
+ *    (except a log tied to its own purchase, which draws from that batch first);
  *  - a log can only draw from batches whose purchaseDate <= the log's timestamp;
  *  - cost of a slice uses cumulative rounding so a fully consumed batch sums to exactly its total;
  *  - a log that cannot be fully covered either records an untracked remainder (if allowed) or a shortfall.
@@ -22,6 +23,8 @@ export interface FifoLog {
   at: Date;
   quantity: number;
   allowUntracked: boolean;
+  /** Batch to draw from before the oldest-first rule (a log made together with its own purchase). */
+  preferBatchId?: string | null;
 }
 export interface Allocation {
   purchaseId: string | null;
@@ -60,7 +63,11 @@ export function allocateFifo(batchesIn: FifoBatch[], logsIn: FifoLog[]): FifoOut
   for (const log of logs) {
     let need = log.quantity;
     const allocations: Allocation[] = [];
-    for (const b of batches) {
+    // the preferred batch goes first; everything else keeps its oldest-first order
+    const ordered = log.preferBatchId
+      ? [...batches.filter((b) => b.id === log.preferBatchId), ...batches.filter((b) => b.id !== log.preferBatchId)]
+      : batches;
+    for (const b of ordered) {
       if (need === 0) break;
       if (b.purchaseDate.getTime() > log.at.getTime()) continue;
       const avail = b.totalCigarettes - b.consumed;

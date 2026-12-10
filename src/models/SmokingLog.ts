@@ -31,6 +31,8 @@ const smokingLogSchema = new Schema(
     allowUntracked: { type: Boolean, default: false },
     /** Logged together with a purchase made via Quick Log's "Just bought". */
     justBought: { type: Boolean, default: false },
+    /** The purchase made together with this log; FIFO draws from it first, then falls back to oldest-first. */
+    sourcePurchaseId: { type: Schema.Types.ObjectId, ref: 'Purchase', default: null },
     untrackedQuantity: { type: Number, default: 0, min: 0 },
     totalCost: { type: Number, default: 0, min: 0 }, // paise: sum of allocations
     batchAllocations: { type: [allocationSchema], default: [] },

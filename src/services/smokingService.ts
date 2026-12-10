@@ -18,6 +18,7 @@ export interface SmokingInput {
   notes?: string;
   allowUntracked?: boolean;
   justBought?: boolean;
+  sourcePurchaseId?: string;
 }
 
 export async function createSmokingLog(userId: string, input: SmokingInput, userAllowsUntracked: boolean) {
@@ -38,6 +39,7 @@ export async function createSmokingLog(userId: string, input: SmokingInput, user
           notes: input.notes ?? '',
           allowUntracked: Boolean(input.allowUntracked) || userAllowsUntracked,
           justBought: Boolean(input.justBought),
+          sourcePurchaseId: input.sourcePurchaseId ?? null,
         }],
         { session },
       );

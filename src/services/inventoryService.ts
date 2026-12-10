@@ -37,7 +37,17 @@ export async function reallocateBrand(
       totalCigarettes: p.totalCigarettes,
       totalAmount: p.totalAmount,
     })),
-    logs.map((l) => ({ id: String(l._id), at: l.smokingDateTime, quantity: l.quantity, allowUntracked: l.allowUntracked })),
+    logs.map((l) => {
+      // Older "just bought" logs have no stored link (nor always the flag); Quick Log dated the purchase exactly 1s before the log.
+      const legacy = !l.sourcePurchaseId
+        ? purchases.find((p) => p.purchaseDate.getTime() === l.smokingDateTime.getTime() - 1000)?._id
+        : undefined;
+      const prefer = l.sourcePurchaseId ?? legacy;
+      return {
+        id: String(l._id), at: l.smokingDateTime, quantity: l.quantity, allowUntracked: l.allowUntracked,
+        preferBatchId: prefer ? String(prefer) : null,
+      };
+    }),
   );
 
   if (out.shortfalls.length) {

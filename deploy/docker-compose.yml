@@ -1,26 +1,13 @@
 # Production stack on EC2. Synced to ~/app by the backend deploy workflow.
-# Expects ~/app/backend (this repo) and ~/app/frontend (tracker-fe repo), and ~/app/.env with JWT_SECRET.
+# Expects ~/app/backend (this repo), ~/app/frontend (tracker-fe repo), and ~/app/.env with JWT_SECRET and MONGODB_URI (Atlas).
 services:
-  mongo:
-    image: mongo:7
-    restart: unless-stopped
-    command: ["--replSet", "rs0", "--bind_ip_all"]
-    volumes: [mongo-data:/data/db]
-    healthcheck:
-      test: >
-        mongosh --quiet --eval "try { rs.status().ok } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo:27017'}]}).ok }"
-      interval: 5s
-      timeout: 10s
-      retries: 20
   api:
     build: ./backend
     restart: unless-stopped
-    depends_on:
-      mongo: { condition: service_healthy }
     environment:
       NODE_ENV: production
       PORT: "8080"
-      MONGODB_URI: mongodb://mongo:27017/cigarette-tracker?replicaSet=rs0
+      MONGODB_URI: ${MONGODB_URI}
       JWT_SECRET: ${JWT_SECRET}
       JWT_EXPIRES_IN: 30d
       CORS_ORIGIN: https://tracker.psventerprises.org
@@ -40,6 +27,5 @@ services:
       - caddy-config:/config
     depends_on: [api, web]
 volumes:
-  mongo-data:
   caddy-data:
   caddy-config:

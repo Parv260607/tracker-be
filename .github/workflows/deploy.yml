@@ -1,0 +1,31 @@
+name: Deploy API to EC2
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+concurrency: deploy-ec2
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up SSH
+        run: |
+          install -m 700 -d ~/.ssh
+          echo "${{ secrets.EC2_SSH_KEY }}" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H "${{ secrets.EC2_HOST }}" >> ~/.ssh/known_hosts
+      - name: Sync code
+        run: |
+          rsync -az --delete --exclude '.git' --exclude 'node_modules' --exclude '.env' --exclude '.data' --exclude 'deploy' --exclude '.github' \
+            ./ ec2-user@${{ secrets.EC2_HOST }}:app/backend/
+          rsync -az deploy/docker-compose.yml deploy/Caddyfile ec2-user@${{ secrets.EC2_HOST }}:app/
+      - name: Build and restart
+        run: |
+          ssh ec2-user@${{ secrets.EC2_HOST }} 'cd ~/app && flock /tmp/deploy.lock sudo docker compose up -d --build api caddy mongo && sudo docker image prune -f'
+      - name: Health check
+        run: |
+          for i in $(seq 1 15); do
+            curl -fsS https://api.psventerprises.org/api/health && exit 0
+            sleep 4
+          done
+          echo "Health check failed"; exit 1

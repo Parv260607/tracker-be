@@ -1,0 +1,6 @@
+api.psventerprises.org {
+  reverse_proxy api:8080
+}
+tracker.psventerprises.org {
+  reverse_proxy web:80
+}

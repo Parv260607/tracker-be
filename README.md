@@ -79,6 +79,11 @@ purchases, inventory, analytics, expenses, goals, exports); any non-GET request 
 Only the owner sees/rotates the code; if the owner leaves, ownership passes to the longest-standing member; the last member
 leaving dissolves the family. Wrong codes are rate-limited (10 per hour per user, in memory).
 
+**Together** (`POST /smoking` with `together: true, partnerId`, one cigarette at a time) is the one write that touches another member's
+data. In a single transaction: the logger gets one log (1 smoked, `sharedQuantity: 1`) that draws **2** cigarettes from their own stock
+(FIFO, so their consumption cost covers both); the partner gets a free 1-cigarette `ADJUSTMENT` batch (no expense) in the same brand
+(created if missing) plus their own log of it. If the logger lacks stock the whole thing fails with `409 INSUFFICIENT_STOCK` and nothing is written.
+
 ## Data model
 User · Brand · Purchase (`kind` PURCHASE/ADJUSTMENT, derived `remainingQuantity`) · SmokingLog (`batchAllocations[]`, `untrackedQuantity`, `totalCost`) · Goal · InventoryTransaction (audit ledger). Compound indexes on `(userId, purchaseDate)`, `(userId, smokingDateTime)`, `(userId, brandId, …)`.
 

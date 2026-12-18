@@ -33,6 +33,11 @@ const smokingLogSchema = new Schema(
     justBought: { type: Boolean, default: false },
     /** The purchase made together with this log; FIFO draws from it first, then falls back to oldest-first. */
     sourcePurchaseId: { type: Schema.Types.ObjectId, ref: 'Purchase', default: null },
+    /** Logged with a family member ("Together"). Both people's entries carry this flag. */
+    together: { type: Boolean, default: false },
+    /** Extra cigarettes taken from THIS user's stock and handed to the partner. They use stock (FIFO) but are not counted as smoked by this user. */
+    sharedQuantity: { type: Number, default: 0, min: 0 },
+    togetherWithName: { type: String, default: '' },
     untrackedQuantity: { type: Number, default: 0, min: 0 },
     totalCost: { type: Number, default: 0, min: 0 }, // paise: sum of allocations
     batchAllocations: { type: [allocationSchema], default: [] },

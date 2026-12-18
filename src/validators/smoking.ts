@@ -14,7 +14,10 @@ export const smokingBodySchema = z.object({
   allowUntracked: z.boolean().optional(),
   justBought: z.boolean().optional(),
   sourcePurchaseId: objectId.optional(),
-});
+  together: z.boolean().optional(),
+  partnerId: objectId.optional(),
+}).refine((v) => !v.together || v.partnerId, { message: 'Choose who you smoked with', path: ['partnerId'] })
+  .refine((v) => v.quantity === 1 || !v.together, { message: 'Together logs are one cigarette at a time', path: ['quantity'] });
 
 export const smokingQuerySchema = paginationSchema.extend({
   from: ymd.optional(),

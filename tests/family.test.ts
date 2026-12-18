@@ -129,3 +129,53 @@ describe('family', () => {
     expect((await request(app).get('/api/family').set({ Authorization: `Bearer ${plain.body.data.token}` })).body.data).toBeNull();
   });
 });
+
+describe('together', () => {
+  it('takes 2 from the logger, logs 1 for each, and gives the partner a free cigarette', async () => {
+    const { alice, bob, bobId } = await setup();
+    const b = await brand(alice);
+    await buy(alice, b, { boxes: 1, perBox: 20, priceRupees: 200, date: '2025-01-01T00:00:00Z' }); // 10 each
+    const r = await alice.post('/api/smoking', { brandId: b, quantity: 1, together: true, partnerId: bobId, smokingDateTime: '2025-01-02T10:00:00Z' });
+    expect(r.status).toBe(201);
+    expect(r.body.data.log.together).toBe(true);
+    expect(r.body.data.log.sharedQuantity).toBe(1);
+    expect(r.body.data.log.totalCost).toBe(2000); // the logger pays for both cigarettes
+
+    const a = (await alice.get('/api/inventory/summary')).body.data;
+    expect(a.available).toBe(18);
+    expect(a.totalSmoked).toBe(1);
+    expect(a.trackedConsumed).toBe(2);
+
+    const bs = (await bob.get('/api/inventory/summary')).body.data;
+    expect(bs.totalPurchased).toBe(1);
+    expect(bs.available).toBe(0);
+    expect(bs.totalSmoked).toBe(1);
+    expect(bs.totalPurchaseValue).toBe(0); // a free adjustment, not an expense
+    const bobLogs = (await bob.get('/api/smoking')).body.data.items;
+    expect(bobLogs).toHaveLength(1);
+    expect(bobLogs[0].together).toBe(true);
+    expect(bobLogs[0].totalCost).toBe(0);
+    expect(bobLogs[0].untrackedQuantity).toBe(0);
+  });
+
+  it('writes nothing to either account when the logger has fewer than 2 in stock', async () => {
+    const { alice, bob, bobId } = await setup();
+    const b = await brand(alice);
+    await buy(alice, b, { boxes: 1, perBox: 1, priceRupees: 10, date: '2025-01-01T00:00:00Z' });
+    const r = await alice.post('/api/smoking', { brandId: b, quantity: 1, together: true, partnerId: bobId, smokingDateTime: '2025-01-02T10:00:00Z' });
+    expect(r.status).toBe(409);
+    expect((await alice.get('/api/inventory/summary')).body.data.available).toBe(1);
+    expect((await bob.get('/api/smoking')).body.data.items).toHaveLength(0);
+    expect((await bob.get('/api/inventory/summary')).body.data.totalPurchased).toBe(0);
+  });
+
+  it('only works with someone in your family', async () => {
+    const { alice } = await setup();
+    const stranger = await newUser();
+    const strangerId = (await stranger.get('/api/auth/me')).body.data.id as string;
+    const b = await brand(alice);
+    await buy(alice, b, { priceRupees: 100, date: '2025-01-01T00:00:00Z' });
+    expect((await alice.post('/api/smoking', { brandId: b, quantity: 1, together: true, partnerId: strangerId })).status).toBe(403);
+    expect((await alice.post('/api/smoking', { brandId: b, quantity: 1, together: true })).status).toBe(400);
+  });
+});

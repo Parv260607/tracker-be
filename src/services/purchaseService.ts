@@ -116,30 +116,35 @@ export async function createPurchase(userId: string, input: PurchaseInput) {
   );
 }
 
-export async function createAdjustment(
-  userId: string,
-  input: { brandId?: string; brandName?: string; productName?: string; quantity: number; unitCost: number; date?: Date; notes?: string },
-) {
+type AdjustmentInput = { brandId?: string; brandName?: string; productName?: string; quantity: number; unitCost: number; date?: Date; notes?: string };
+
+/** Adds an adjustment batch + ledger row. Caller holds the user's lock, runs inside a transaction and re-runs FIFO. */
+export async function insertAdjustment(userId: string, input: AdjustmentInput, session?: ClientSession) {
+  const brand = await resolveBrand(userId, input, {}, session);
+  const total = mulPaise(input.unitCost, input.quantity);
+  const date = input.date ?? new Date();
+  const [p] = await Purchase.create(
+    [{
+      userId, kind: 'ADJUSTMENT', purchaseType: 'INDIVIDUAL', brandId: brand._id, brandNameSnapshot: brand.brandName,
+      productNameSnapshot: brand.productName ?? '', boxesPurchased: 0, cigarettesPerBox: 0, totalCigarettes: input.quantity,
+      pricePerCigarette: input.unitCost, totalAmount: total, costPerCigarette: input.unitCost, remainingQuantity: input.quantity,
+      purchaseDate: date, notes: input.notes || 'Inventory adjustment',
+    }],
+    { session },
+  );
+  await InventoryTransaction.create(
+    [{ userId, brandId: brand._id, transactionType: 'ADJUSTMENT', purchaseId: p._id, quantity: input.quantity, transactionDate: date, notes: input.notes ?? '' }],
+    { session },
+  );
+  return { purchase: p, brand };
+}
+
+export async function createAdjustment(userId: string, input: AdjustmentInput) {
   return withLock(userId, () =>
     runInTransaction(async (session) => {
-      const brand = await resolveBrand(userId, input, {}, session);
-      const total = mulPaise(input.unitCost, input.quantity);
-      const date = input.date ?? new Date();
-      const [p] = await Purchase.create(
-        [{
-          userId, kind: 'ADJUSTMENT', purchaseType: 'INDIVIDUAL', brandId: brand._id, brandNameSnapshot: brand.brandName,
-          productNameSnapshot: brand.productName ?? '', boxesPurchased: 0, cigarettesPerBox: 0, totalCigarettes: input.quantity,
-          pricePerCigarette: input.unitCost, totalAmount: total, costPerCigarette: input.unitCost, remainingQuantity: input.quantity,
-          purchaseDate: date, notes: input.notes || 'Inventory adjustment',
-        }],
-        { session },
-      );
-      await InventoryTransaction.create(
-        [{ userId, brandId: brand._id, transactionType: 'ADJUSTMENT', purchaseId: p._id, quantity: input.quantity, transactionDate: date, notes: input.notes ?? '' }],
-        { session },
-      );
+      const { purchase, brand } = await insertAdjustment(userId, input, session);
       await reallocateBrand(userId, brand._id, session);
-      return Purchase.findById(p._id).session(session ?? null).lean();
+      return Purchase.findById(purchase._id).session(session ?? null).lean();
     }),
   );
 }

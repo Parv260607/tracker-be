@@ -44,7 +44,7 @@ export async function reallocateBrand(
         : undefined;
       const prefer = l.sourcePurchaseId ?? legacy;
       return {
-        id: String(l._id), at: l.smokingDateTime, quantity: l.quantity, allowUntracked: l.allowUntracked,
+        id: String(l._id), at: l.smokingDateTime, quantity: l.quantity + (l.sharedQuantity ?? 0), allowUntracked: l.allowUntracked,
         preferBatchId: prefer ? String(prefer) : null,
       };
     }),
@@ -126,7 +126,7 @@ export async function inventorySummary(userId: Types.ObjectId | string) {
   const purchases = await Purchase.find({ userId: uid }).lean();
   const [agg] = await SmokingLog.aggregate([
     { $match: { userId: uid } },
-    { $group: { _id: null, smoked: { $sum: '$quantity' }, untracked: { $sum: '$untrackedQuantity' } } },
+    { $group: { _id: null, smoked: { $sum: '$quantity' }, shared: { $sum: '$sharedQuantity' }, untracked: { $sum: '$untrackedQuantity' } } },
   ]);
   const smoked = agg?.smoked ?? 0;
   const untracked = agg?.untracked ?? 0;
@@ -135,7 +135,7 @@ export async function inventorySummary(userId: Types.ObjectId | string) {
   return {
     totalPurchased,
     totalSmoked: smoked,
-    trackedConsumed: smoked - untracked,
+    trackedConsumed: smoked + (agg?.shared ?? 0) - untracked,
     untrackedConsumed: untracked,
     available,
     totalPurchaseValue: purchases.filter((p) => p.kind === 'PURCHASE').reduce((s, p) => s + p.totalAmount, 0),

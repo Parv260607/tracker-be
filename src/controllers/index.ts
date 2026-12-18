@@ -54,11 +54,13 @@ export const smokingController = {
   list: asyncHandler(async (req, res) => ok(res, await smoking.listSmokingLogs(uid(req), tz(req), q(req)))),
   get: asyncHandler(async (req, res) => ok(res, await smoking.getSmokingLog(uid(req), idOf(req)))),
   create: asyncHandler(async (req, res) => {
-    const log = await smoking.createSmokingLog(uid(req), req.body, Boolean(req.user!.settings?.allowUntrackedConsumption));
+    const allowUntracked = Boolean(req.user!.settings?.allowUntrackedConsumption);
+    const together = req.body.together ? await smoking.createTogetherLog(uid(req), req.body, allowUntracked) : null;
+    const log = together ? together.log : await smoking.createSmokingLog(uid(req), req.body, allowUntracked);
     const alerts = await goals.evaluateAlerts(uid(req), tz(req), req.user!.settings ?? {});
     if (log && log.untrackedQuantity > 0)
       alerts.push({ type: 'UNTRACKED', level: 'info', message: `${log.untrackedQuantity} cigarette(s) logged as untracked (no purchase batch covers them).` });
-    ok(res, { log, alerts }, 201);
+    ok(res, { log, alerts, ...(together ? { partnerName: together.partnerName } : {}) }, 201);
   }),
 };
 
